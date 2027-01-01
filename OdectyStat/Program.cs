@@ -9,6 +9,7 @@ using OdectyStat1.Contracts;
 using OdectyStat1.DataLayer;
 using OdectyStat1.DataLayer.Consumers;
 using OdectyStat1.Dto;
+using OdectyStat1.Identity;
 using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
@@ -22,6 +23,12 @@ var serviceVersion = typeof(Program).Assembly.GetCustomAttribute<AssemblyInforma
 if (args.Length > 0 && args[0] == "reliability")
 {
     Environment.ExitCode = await new ReliabilityCli().Run(args[1..]);
+    return;
+}
+
+if (args.Length > 0 && args[0] == "hash-password")
+{
+    Environment.ExitCode = new HashPasswordCli().Run();
     return;
 }
 
@@ -99,6 +106,7 @@ builder.Services.AddDbContext<HomeAssistantDbContext>(opt =>
     opt.UseNpgsql(builder.Configuration.GetConnectionString("HomeAssistant")));
 builder.Services.AddDbContext<DiagDbContext>(opt =>
     opt.UseNpgsql(builder.Configuration.GetConnectionString("Diagnostics")));
+builder.Services.AddIdentity(builder.Configuration.GetConnectionString("Odecty"));
 
 builder.Services.AddHostedService<ConsumerBackgroundService>();
 builder.Services.AddSingleton<IRabbitMQConsumer, MQClient>();
@@ -159,6 +167,8 @@ using (var scope = app.Services.CreateScope())
     await db.Database.MigrateAsync();
     var gaugeDb = scope.ServiceProvider.GetRequiredService<GaugeDbContext>();
     await gaugeDb.Database.MigrateAsync();
+    var identityDb = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
+    await identityDb.Database.MigrateAsync();
 }
 
 await app.RunAsync();
